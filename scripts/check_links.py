@@ -30,8 +30,10 @@ GUIDES = ROOT / "colorpad/guides"
 GUIDE_INDEX = GUIDES / "index.html"
 IMPORT_GUIDE = GUIDES / "color-your-own-coloring-pages-on-ipad/index.html"
 FOCUS_GUIDE = GUIDES / "make-the-main-subject-stand-out/index.html"
+ASTRONAUT_GUIDE = GUIDES / "make-a-cat-astronaut-coloring-page/index.html"
 GUIDE_IMAGES = GUIDES / "images"
 BUNNY_PRACTICE_PNG = GUIDE_IMAGES / "bunny-coloring-page.png"
+ASTRONAUT_PRACTICE_PNG = GUIDE_IMAGES / "cat-astronaut-coloring-page.png"
 SKY_COMPARISON_IMAGES = ("bunny-medium-sky.webp", "bunny-light-sky.webp")
 REQUIRED_GUIDE_IMAGES = {
     IMPORT_GUIDE: {
@@ -47,21 +49,28 @@ REQUIRED_GUIDE_IMAGES = {
         "check-values": SKY_COMPARISON_IMAGES,
         None: ("ipad-bunny-light-sky.webp",),
     },
+    ASTRONAUT_GUIDE: {
+        "cat-astronaut-hero": ("cat-astronaut-reference.webp", "ipad-cat-astronaut-colored.webp"),
+        "save-to-photos": (ASTRONAUT_PRACTICE_PNG.name,),
+        "import-and-color": ("ipad-cat-astronaut-import.webp", "ipad-cat-astronaut-colored.webp"),
+    },
 }
 REQUIRED_GUIDE_DOWNLOADS = {
-    IMPORT_GUIDE: BUNNY_PRACTICE_PNG,
-    FOCUS_GUIDE: BUNNY_PRACTICE_PNG,
+    IMPORT_GUIDE: {None: BUNNY_PRACTICE_PNG},
+    FOCUS_GUIDE: {None: BUNNY_PRACTICE_PNG},
+    ASTRONAUT_GUIDE: {"cat-astronaut-hero": ASTRONAUT_PRACTICE_PNG, "try-your-own": ASTRONAUT_PRACTICE_PNG},
 }
 REQUIRED_GUIDE_LINKS = {
-    (PRODUCT, "coloring-guides"): (IMPORT_GUIDE, FOCUS_GUIDE),
+    (PRODUCT, "coloring-guides"): (IMPORT_GUIDE, FOCUS_GUIDE, ASTRONAUT_GUIDE),
     (PRODUCT, "import-your-own-pictures"): (IMPORT_GUIDE,),
     (PRODUCT, "links"): (GUIDE_INDEX,),
     (SUPPORT, "import-a-coloring-page"): (IMPORT_GUIDE,),
-    (GUIDE_INDEX, None): (IMPORT_GUIDE, FOCUS_GUIDE, PRODUCT, SUPPORT),
+    (GUIDE_INDEX, None): (IMPORT_GUIDE, FOCUS_GUIDE, ASTRONAUT_GUIDE, PRODUCT, SUPPORT),
     (IMPORT_GUIDE, None): (GUIDE_INDEX, FOCUS_GUIDE, PRODUCT, SUPPORT),
     (FOCUS_GUIDE, None): (GUIDE_INDEX, IMPORT_GUIDE, PRODUCT, SUPPORT),
+    (ASTRONAUT_GUIDE, None): (GUIDE_INDEX, IMPORT_GUIDE, PRODUCT, SUPPORT),
 }
-CONTENT_CONTAINERS = {"article", "nav", "section"}
+CONTENT_CONTAINERS = {"article", "header", "nav", "section"}
 
 
 def srcset_urls(value: str) -> Iterator[str]:
@@ -95,6 +104,7 @@ class PageParser(HTMLParser):
         self.meta_description: str | None = None
         self.navigation_links: list[str] = []
         self.download_links: list[str] = []
+        self.download_links_by_container: dict[str, list[str]] = {}
         self.links_by_container: dict[str, list[str]] = {}
         self.containers: list[tuple[str, str | None]] = []
         self.images: list[tuple[str | None, str | None]] = []
@@ -136,12 +146,15 @@ class PageParser(HTMLParser):
                 self.canonical_urls.append(attributes.get("href"))
         elif tag == "a" and attributes.get("href"):
             href = attributes["href"]
+            is_download = "download" in attributes
             self.navigation_links.append(href)
-            if "download" in attributes:
+            if is_download:
                 self.download_links.append(href)
             for _, container_id in self.containers:
                 if container_id:
                     self.links_by_container.setdefault(container_id, []).append(href)
+                    if is_download:
+                        self.download_links_by_container.setdefault(container_id, []).append(href)
         elif tag == "img":
             src = attributes.get("src")
             self.images.append((src, attributes.get("alt")))
@@ -282,13 +295,18 @@ def validate_guides(parsed_pages: dict[Path, PageParser], errors: list[str]) -> 
                 if GUIDE_IMAGES / filename not in image_targets:
                     errors.append(f"{location}: missing required image {filename}")
 
-        required_download = REQUIRED_GUIDE_DOWNLOADS.get(page)
-        if required_download is not None:
+        for container, required_download in REQUIRED_GUIDE_DOWNLOADS.get(page, {}).items():
+            links = (
+                parser.download_links_by_container.get(container, [])
+                if container
+                else parser.download_links
+            )
             download_targets = {
-                resolved[0] for href in parser.download_links if (resolved := local_target(page, href))
+                resolved[0] for href in links if (resolved := local_target(page, href))
             }
             if required_download not in download_targets:
-                errors.append(f"{label}: missing download link for {required_download.name}")
+                location = f"{label}#{container}" if container else str(label)
+                errors.append(f"{location}: missing download link for {required_download.name}")
 
     for (source, container), targets in REQUIRED_GUIDE_LINKS.items():
         parser = parsed_pages.get(source)

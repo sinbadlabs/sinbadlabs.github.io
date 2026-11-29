@@ -732,6 +732,10 @@ body > footer:not(.brand-footer) p {
   margin-bottom: 0;
 }
 
+.guide-practice figure {
+  margin: 0;
+}
+
 .guide-image {
   display: block;
   width: min(100%, 16rem);
@@ -762,7 +766,13 @@ body > footer:not(.brand-footer) p {
   border-radius: 1rem;
 }
 
-.guide-comparison figcaption {
+.guide-hero-result {
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: center 38%;
+}
+
+:is(.guide-comparison, .guide-practice) figcaption {
   margin-top: 0.45rem;
   color: var(--muted);
   font-size: 0.86rem;
@@ -785,6 +795,41 @@ body > footer:not(.brand-footer) p {
 .guide-nav {
   font-size: 0.9rem;
   font-weight: 650;
+}
+
+@media print {
+  .skip-link {
+    display: none;
+  }
+
+  #content:has(> .guide-astronaut),
+  #content:has(> .guide-astronaut) + footer {
+    padding-bottom: 0;
+  }
+
+  .guide-astronaut h2 {
+    break-after: avoid;
+  }
+
+  .guide-astronaut .guide-comparison,
+  .guide-astronaut .guide-footer {
+    break-inside: avoid;
+  }
+
+  .guide-astronaut .guide-screenshot {
+    width: min(100%, 18rem);
+  }
+
+  .primary-cta.guide-store-link {
+    display: inline;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #000;
+    text-decoration: underline;
+    box-shadow: none;
+    transform: none;
+  }
 }
 
 /* Responsive layout */
